@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>MRZ SaaS Generator & Validator</title>
+
+<style>
+body{
+    font-family:Arial;
+    background:#f1f3f7;
+    padding:40px;
+}
+.card{
+    background:#fff;
+    padding:30px;
+    border-radius:12px;
+    max-width:800px;
+    margin:auto;
+    box-shadow:0 10px 30px rgba(0,0,0,0.1);
+}
+h2{text-align:center;margin-bottom:20px}
+
+input,select{
+    width:100%;
+    padding:10px;
+    margin:6px 0;
+    border:1px solid #ccc;
+    border-radius:6px;
+    transition:0.2s;
+}
+
+input.error{
+    border:2px solid red;
+    background:#ffe6e6;
+}
+
+button{
+    padding:12px;
+    border:none;
+    border-radius:6px;
+    cursor:pointer;
+    margin-top:10px;
+}
+
+.primary{background:#007bff;color:#fff;width:100%}
+.secondary{background:#28a745;color:#fff;width:49%}
+.validate{background:#6c757d;color:#fff;width:100%}
+
+pre{
+    background:#111;
+    color:#00ff66;
+    padding:15px;
+    border-radius:6px;
+}
+
+.success{color:green;font-weight:bold}
+.fail{color:red;font-weight:bold}
+.flex{display:flex;gap:2%}
+</style>
+</head>
+<body>
+
+<div class="card">
+<h2>Universal MRZ Generator & Validator</h2>
+
+<select id="type">
+<option value="passport">Passport (TD3)</option>
+<option value="id">ID Card (TD1)</option>
+<option value="visa">Visa (MRVA)</option>
+</select>
+
+<input id="surname" placeholder="Surname (A-Z only)">
+<input id="given" placeholder="Given Names (A-Z only)">
+<input id="doc" placeholder="Document Number">
+<input id="birth" placeholder="Birth Date (YYMMDD)">
+<input id="sex" placeholder="Sex (M/F)">
+<input id="expiry" placeholder="Expiry Date (YYMMDD)">
+<input id="issuingCountry" placeholder="Issuing Country (e.g. BGD)">
+<input id="nationality" placeholder="Nationality (e.g. BGD)">
+<input id="optional" placeholder="Optional Data">
+
+<button class="primary" onclick="generate()">Generate MRZ</button>
+
+<div class="flex">
+<button class="secondary" onclick="copyMRZ()">Copy</button>
+<button class="secondary" onclick="downloadMRZ()">Download TXT</button>
+</div>
+
+<button class="validate" onclick="validateMRZ()">Validate MRZ</button>
+
+<h3>Result:</h3>
+<pre id="output"></pre>
+<div id="validationResult"></div>
+</div>
+
+<script>
+
+/* ======================
+   VALIDATION HELPERS
+====================== */
+
+function isValidCountryCode(code){
+    return /^[A-Z]{3}$/.test(code);
+}
+
+function isValidDateYYMMDD(dateStr){
+    if(!/^\d{6}$/.test(dateStr)) return false;
+
+    const yy=parseInt(dateStr.substring(0,2));
+    const mm=parseInt(dateStr.substring(2,4));
+    const dd=parseInt(dateStr.substring(4,6));
+
+    if(mm<1 || mm>12) return false;
+    if(dd<1 || dd>31) return false;
+
+    const fullYear = yy>=50 ? 1900+yy : 2000+yy;
+    const testDate = new Date(fullYear, mm-1, dd);
+
+    return (
+        testDate.getFullYear()===fullYear &&
+        testDate.getMonth()===mm-1 &&
+        testDate.getDate()===dd
+    );
+}
+
+function parseDateYYMMDD(dateStr){
+    const yy=parseInt(dateStr.substring(0,2));
+    const mm=parseInt(dateStr.substring(2,4));
+    const dd=parseInt(dateStr.substring(4,6));
+    const fullYear = yy>=50 ? 1900+yy : 2000+yy;
+    return new Date(fullYear, mm-1, dd);
+}
+
+function isFutureDate(dateStr){
+    return parseDateYYMMDD(dateStr) > new Date();
+}
+
+function isBirthBeforeExpiry(birth,expiry){
+    return parseDateYYMMDD(birth) < parseDateYYMMDD(expiry);
+}
+
+function isLogicalAge(birth){
+    const birthDate=parseDateYYMMDD(birth);
+    const today=new Date();
+    let age=today.getFullYear()-birthDate.getFullYear();
+    const m=today.getMonth()-birthDate.getMonth();
+    if(m<0 || (m===0 && today.getDate()<birthDate.getDate())) age--;
+    return age>=0 && age<=120;
+}
+
+/* ======================
+   CORE FUNCTIONS
+====================== */
+
+function pad(str,len){ return str.padEnd(len,'<'); }
+
+function charValue(c){
+    if(c>='0' && c<='9') return parseInt(c);
+    if(c>='A' && c<='Z') return c.charCodeAt(0)-55;
+    return 0;
+}
+
+function checkDigit(input){
+    const weights=[7,3,1];
+    let total=0;
+    for(let i=0;i<input.length;i++)
+        total+=charValue(input[i])*weights[i%3];
+    return total%10;
+}
+
+/* ======================
+   GENERATE
+====================== */
+
+function generate(){
+
+    const type=document.getElementById("type").value;
+
+    const issuing=document.getElementById("issuingCountry").value.toUpperCase();
+    const nationality=document.getElementById("nationality").value.toUpperCase();
+
+    const surname=document.getElementById("surname").value.toUpperCase();
+    const given=document.getElementById("given").value.toUpperCase();
+    const doc=document.getElementById("doc").value.toUpperCase();
+    const birth=document.getElementById("birth").value;
+    const sex=document.getElementById("sex").value.toUpperCase();
+    const expiry=document.getElementById("expiry").value;
+    let optional=document.getElementById("optional").value.toUpperCase();
+
+    if(!isValidCountryCode(issuing) || !isValidCountryCode(nationality)){
+        alert("Country codes must be 3 uppercase letters (e.g. BGD)");
+        return;
+    }
+
+    let output="";
+
+    /* ===== PASSPORT TD3 ===== */
+    if(type==="passport"){
+
+        let line1="P<"+issuing+surname+"<<"+given;
+        line1=pad(line1,44);
+
+        const cdDoc=checkDigit(doc);
+        const cdBirth=checkDigit(birth);
+        const cdExpiry=checkDigit(expiry);
+
+        optional=pad(optional,14);
+        const cdOptional=checkDigit(optional);
+
+        const composite=
+            doc+cdDoc+
+            birth+cdBirth+
+            expiry+cdExpiry+
+            optional+cdOptional;
+
+        const cdFinal=checkDigit(composite);
+
+        let line2=
+            doc+cdDoc+
+            nationality+
+            birth+cdBirth+
+            sex+
+            expiry+cdExpiry+
+            optional+
+            cdOptional+
+            cdFinal;
+
+        line2=pad(line2,44);
+
+        output=line1+"\n"+line2;
+    }
+
+    /* ===== ID TD1 ===== */
+    if(type==="id"){
+
+        const cdDoc=checkDigit(doc);
+
+        let line1="ID"+issuing+doc+cdDoc+optional;
+        line1=pad(line1,30);
+
+        const cdBirth=checkDigit(birth);
+        const cdExpiry=checkDigit(expiry);
+
+        const composite=
+            line1.substring(5,30)+
+            birth+cdBirth+
+            expiry+cdExpiry;
+
+        const cdFinal=checkDigit(composite);
+
+        let line2=
+            birth+cdBirth+
+            sex+
+            expiry+cdExpiry+
+            nationality;
+
+        line2=pad(line2,29);
+        line2+=cdFinal;
+
+        let line3=surname+"<<"+given;
+        line3=pad(line3,30);
+
+        output=line1+"\n"+line2+"\n"+line3;
+    }
+
+    /* ===== VISA MRVA ===== */
+    if(type==="visa"){
+
+        let line1="V<"+issuing+surname+"<<"+given;
+        line1=pad(line1,44);
+
+        const cdDoc=checkDigit(doc);
+        const cdBirth=checkDigit(birth);
+        const cdExpiry=checkDigit(expiry);
+
+        optional=pad(optional,16);
+
+        let line2=
+            doc+cdDoc+
+            nationality+
+            birth+cdBirth+
+            sex+
+            expiry+cdExpiry+
+            optional;
+
+        line2=pad(line2,44);
+
+        output=line1+"\n"+line2;
+    }
+
+    document.getElementById("output").textContent=output;
+    document.getElementById("validationResult").innerHTML="";
+}
+
+/* ======================
+   VALIDATE
+====================== */
+
+function validateMRZ(){
+
+    const mrz=document.getElementById("output").textContent.trim();
+    if(!mrz) return;
+
+    const lines=mrz.split("\n");
+    let valid=true;
+
+    if(lines.length===2){
+        if(lines[0].length!==44 || lines[1].length!==44) valid=false;
+    }
+    if(lines.length===3){
+        if(lines[0].length!==30 || lines[1].length!==30 || lines[2].length!==30) valid=false;
+    }
+
+    /* PASSPORT */
+    if(lines.length===2 && lines[0].startsWith("P<")){
+
+        const issuing=lines[0].substring(2,5);
+        const l=lines[1];
+
+        const doc=l.substring(0,9);
+        const nationality=l.substring(10,13);
+        const birth=l.substring(13,19);
+        const expiry=l.substring(21,27);
+
+        if(!isValidCountryCode(issuing)) valid=false;
+        if(!isValidCountryCode(nationality)) valid=false;
+
+        if(!isValidDateYYMMDD(birth)) valid=false;
+        if(!isValidDateYYMMDD(expiry)) valid=false;
+        if(!isFutureDate(expiry)) valid=false;
+        if(!isBirthBeforeExpiry(birth,expiry)) valid=false;
+        if(!isLogicalAge(birth)) valid=false;
+
+        if(checkDigit(doc)!==parseInt(l[9])) valid=false;
+        if(checkDigit(birth)!==parseInt(l[19])) valid=false;
+        if(checkDigit(expiry)!==parseInt(l[27])) valid=false;
+    }
+
+    /* ID */
+    else if(lines.length===3 && lines[0].startsWith("ID")){
+
+        const issuing=lines[0].substring(2,5);
+        const l1=lines[0];
+        const l2=lines[1];
+
+        const doc=l1.substring(5,14);
+        const nationality=l2.substring(15,18);
+        const birth=l2.substring(0,6);
+        const expiry=l2.substring(8,14);
+
+        if(!isValidCountryCode(issuing)) valid=false;
+        if(!isValidCountryCode(nationality)) valid=false;
+
+        if(!isValidDateYYMMDD(birth)) valid=false;
+        if(!isValidDateYYMMDD(expiry)) valid=false;
+        if(!isFutureDate(expiry)) valid=false;
+        if(!isBirthBeforeExpiry(birth,expiry)) valid=false;
+        if(!isLogicalAge(birth)) valid=false;
+
+        if(checkDigit(doc)!==parseInt(l1[14])) valid=false;
+        if(checkDigit(birth)!==parseInt(l2[6])) valid=false;
+        if(checkDigit(expiry)!==parseInt(l2[14])) valid=false;
+    }
+
+    /* VISA */
+    else if(lines.length===2 && lines[0].startsWith("V<")){
+
+        const issuing=lines[0].substring(2,5);
+        const l=lines[1];
+
+        const doc=l.substring(0,9);
+        const nationality=l.substring(10,13);
+        const birth=l.substring(13,19);
+        const expiry=l.substring(21,27);
+
+        if(!doc.startsWith("V")) valid=false;
+        if(!isValidCountryCode(issuing)) valid=false;
+        if(!isValidCountryCode(nationality)) valid=false;
+
+        if(!isValidDateYYMMDD(birth)) valid=false;
+        if(!isValidDateYYMMDD(expiry)) valid=false;
+        if(!isFutureDate(expiry)) valid=false;
+        if(!isBirthBeforeExpiry(birth,expiry)) valid=false;
+        if(!isLogicalAge(birth)) valid=false;
+
+        if(checkDigit(doc)!==parseInt(l[9])) valid=false;
+        if(checkDigit(birth)!==parseInt(l[19])) valid=false;
+        if(checkDigit(expiry)!==parseInt(l[27])) valid=false;
+    }
+    else{
+        valid=false;
+    }
+
+    document.getElementById("validationResult").innerHTML=
+        valid?
+        "<div class='success'>✔ MRZ VALID (Enterprise Strict Mode)</div>":
+        "<div class='fail'>✘ MRZ INVALID</div>";
+}
+
+</script>
+
+</body>
+</html>
