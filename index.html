@@ -3,99 +3,337 @@
 <head>
 <meta charset="UTF-8">
 <title>MRZ SaaS Generator & Validator</title>
+<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+ <style>
+        :root {
+            --primary: linear-gradient(135deg, #00d2ff 0%, #6a11cb 100%);
+            --accent: #00ffcc;
+            --bg-dark: #020617; 
+            --card-glass: rgba(15, 23, 42, 0.85);
+            --input-bg: rgba(0, 0, 0, 0.5);
+            --input-focus: rgba(0, 210, 255, 0.4);
+            --border-glow: rgba(106, 17, 203, 0.4);
+            --warning: #f59e0b;
+        }
 
-<style>
-body{
-    font-family:Arial;
-    background:#f1f3f7;
-    padding:40px;
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            background: var(--bg-dark);
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+            padding: 20px;
+        }
+        .swal2-popup {
+    border: 1px solid rgba(0, 255, 204, 0.3) !important;
+    border-radius: 25px !important;
+    backdrop-filter: blur(15px) !important;
 }
-.card{
-    background:#fff;
-    padding:30px;
-    border-radius:12px;
-    max-width:800px;
-    margin:auto;
-    box-shadow:0 10px 30px rgba(0,0,0,0.1);
-}
-h2{text-align:center;margin-bottom:20px}
+        /* --- STARRY NIGHT BACKGROUND --- */
+        .night-bg {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            z-index: -1;
+            background: radial-gradient(circle at 50% 10%, #1e1b4b 0%, #020617 100%);
+        }
 
-input,select{
-    width:100%;
-    padding:10px;
-    margin:6px 0;
-    border:1px solid #ccc;
-    border-radius:6px;
-    transition:0.2s;
-}
+        .stars {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: transparent url('https://www.transparenttextures.com/patterns/stardust.png') repeat;
+            opacity: 0.2;
+            animation: moveStars 150s linear infinite;
+        }
 
-input.error{
-    border:2px solid red;
-    background:#ffe6e6;
-}
+        @keyframes moveStars {
+            from { background-position: 0 0; }
+            to { background-position: -1000px 1000px; }
+        }
 
-button{
-    padding:12px;
-    border:none;
-    border-radius:6px;
-    cursor:pointer;
-    margin-top:10px;
-}
+        /* --- MAIN CARD --- */
+        .card {
+            background: var(--card-glass);
+            backdrop-filter: blur(35px);
+            -webkit-backdrop-filter: blur(35px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 40px;
+            width: 100%;
+            max-width: 850px;
+            padding: 50px 40px;
+            box-shadow: 0 40px 100px rgba(0, 0, 0, 0.7), 0 0 50px var(--border-glow);
+            animation: cardEntrance 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
 
-.primary{background:#007bff;color:#fff;width:100%}
-.secondary{background:#28a745;color:#fff;width:49%}
-.validate{background:#6c757d;color:#fff;width:100%}
+        @keyframes cardEntrance {
+            from { opacity: 0; transform: translateY(40px) scale(0.95); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
 
-pre{
-    background:#111;
-    color:#00ff66;
-    padding:15px;
-    border-radius:6px;
-}
+        h2 {
+            text-align: center;
+            font-size: 2.2rem;
+            margin-bottom: 40px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            background: linear-gradient(to right, #00ffcc, #00d2ff, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 900;
+        }
 
-.success{color:green;font-weight:bold}
-.fail{color:red;font-weight:bold}
-.flex{display:flex;gap:2%}
-</style>
+        /* --- INPUTS & SELECTS (FIXED COLORS) --- */
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        label {
+            display: block;
+            font-size: 11px;
+            font-weight: 800;
+            color: #6366f1;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        input, select {
+            width: 100%;
+            background: var(--input-bg);
+            border: 1.5px solid rgba(255, 255, 255, 0.1);
+            border-radius: 16px;
+            padding: 16px;
+            color: #fff;
+            font-size: 14px;
+            transition: all 0.4s ease;
+            outline: none;
+        }
+
+        /* Dropdown options color fix */
+        option {
+            background-color: #1e1b4b; /* Deep Indigo background for options */
+            color: #ffffff;
+            padding: 10px;
+        }
+
+        input:focus, select:focus {
+            border-color: var(--accent);
+            background: rgba(0, 255, 204, 0.05);
+            box-shadow: 0 0 20px rgba(0, 255, 204, 0.2);
+            transform: translateY(-2px);
+        }
+
+        /* --- BUTTONS WITH ANIMATIONS --- */
+        .btn-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        button {
+            border: none;
+            border-radius: 18px;
+            padding: 18px;
+            font-weight: 700;
+            cursor: pointer;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            overflow: hidden;
+        }
+
+        button:active { transform: scale(0.96); }
+
+        .generate-btn {
+            background: var(--primary);
+            color: #fff;
+            font-size: 16px;
+            box-shadow: 0 8px 25px rgba(58, 123, 213, 0.4);
+        }
+
+        .generate-btn:hover {
+            box-shadow: 0 12px 35px rgba(106, 17, 203, 0.6);
+            filter: brightness(1.2);
+            transform: translateY(-3px);
+        }
+
+        .row { display: flex; gap: 15px; }
+
+        .sec-btn {
+            flex: 1;
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .sec-btn:hover {
+            background: #fff;
+            color: #020617;
+            transform: translateY(-2px);
+        }
+
+        /* Verify Button Pulse Animation */
+        .verify-btn {
+            background: transparent;
+            border: 2px solid var(--warning);
+            color: var(--warning);
+            margin-top: 10px;
+        }
+
+        .verify-btn:hover {
+            background: var(--warning);
+            color: #000;
+            box-shadow: 0 0 30px rgba(245, 158, 11, 0.4);
+            animation: pulseWarning 1.5s infinite;
+        }
+
+        @keyframes pulseWarning {
+            0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(245, 158, 11, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+        }
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index:-1;
+            opacity: 0.1;
+        }
+
+        /* --- CONSOLE OUTPUT --- */
+        .console {
+            margin-top: 40px;
+            background: rgba(0, 0, 0, 0.6);
+            border-radius: 25px;
+            padding: 30px;
+            border: 1px solid rgba(0, 255, 204, 0.15);
+            box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .console-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+            font-size: 11px;
+            color: var(--accent);
+            font-weight: 900;
+            letter-spacing: 1.5px;
+        }
+
+        .status-light {
+            width: 10px; height: 10px; background: var(--accent); border-radius: 50%;
+            animation: blink 1s infinite alternate;
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        @keyframes blink { from { opacity: 0.3; } to { opacity: 1; } }
+
+        pre {
+            color: var(--accent);
+            font-family: 'Fira Code', monospace;
+            font-size: 15px;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        @media (max-width: 650px) {
+            .card { padding: 30px 20px; }
+            h2 { font-size: 1.5rem; }
+            .row { flex-direction: column; }
+        }
+    </style>
 </head>
 <body>
 
-<div class="card">
-<h2>Universal MRZ Generator & Validator</h2>
+    <div class="night-bg">
+        <div class="stars"></div>
+        <canvas id="canvas"></canvas>
+    </div>
 
-<select id="type">
-<option value="passport">Passport (TD3)</option>
-<option value="id">ID Card (TD1)</option>
-<option value="visa">Visa (MRVA)</option>
-</select>
+    <div class="card">
+        <h2>MRZ GENERATOR</h2>
 
-<input id="surname" placeholder="Surname (A-Z only)">
-<input id="given" placeholder="Given Names (A-Z only)">
-<input id="doc" placeholder="Document Number">
-<input id="birth" placeholder="Birth Date (YYMMDD)">
-<input id="sex" placeholder="Sex (M/F)">
-<input id="expiry" placeholder="Expiry Date (YYMMDD)">
-<select id="issuingCountry">
-    <option value="">Select Issuing Country</option>
-</select>
+        <div class="grid">
+            <div class="field">
+                <label>Document Type</label>
+                <select id="type">
+                    <option value="passport">Passport (TD3)</option>
+                    <option value="id">ID Card (TD1)</option>
+                    <option value="visa">Visa (MRVA)</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>Document Number</label>
+                <input id="doc" placeholder="e.g. A12345678">
+            </div>
+            <div class="field">
+                <label>Surname</label>
+                <input id="surname" placeholder="e.g. SMITH">
+            </div>
+            <div class="field">
+                <label>Given Names</label>
+                <input id="given" placeholder="e.g. JANE">
+            </div>
+            <div class="field">
+                <label>Birth Date</label>
+                <input id="birth" placeholder="YYMMDD">
+            </div>
+            <div class="field">
+                <label>Expiry Date</label>
+                <input id="expiry" placeholder="YYMMDD">
+            </div>
+            <div class="field">
+                <label>Sex</label>
+                <input id="sex" placeholder="M / F / X">
+            </div>
+            <div class="field">
+                <label>Optional Data</label>
+                <input id="optional" placeholder="Optional Personal Info">
+            </div>
+            <div class="field">
+                <label>Issuing Country</label>
+                <select id="issuingCountry">
+                    <option value="">Select Issuing Country</option>
+                
+                </select>
+            </div>
+            <div class="field">
+                <label>Nationality</label>
+                <select id="nationality">
+                    <option value="">Select Nationality</option>
+                    
+                </select>
+            </div>
+        </div>
 
-<select id="nationality">
-    <option value="">Select Nationality</option>
-</select>
-<input id="optional" placeholder="Optional Data">
-<button class="primary" onclick="generate()">Generate MRZ</button>
+        <div class="btn-stack">
+            <button class="generate-btn" onclick="generate()">Generate MRZ Data</button>
+            <div class="row">
+                <button class="sec-btn" onclick="copyMRZ()">Copy to Clipboard</button>
+                <button class="sec-btn" onclick="downloadMRZ()">Download File</button>
+            </div>
+            <button class="verify-btn" onclick="validateMRZ()">Verify Algorithm Security</button>
+        </div>
 
-<div class="flex">
-<button class="secondary" onclick="copyMRZ()">Copy</button>
-<button class="secondary" onclick="downloadMRZ()">Download TXT</button>
-</div>
+        <div class="console">
+            <div class="console-header">
+                <div class="status-light"></div> ENCRYPTED_MRZ_OUTPUT
+            </div>
+            <pre id="output">_Awaiting_Data_Injection_</pre>
+        </div>
+        <div id="validationResult"></div>
+    </div>
 
-<button class="validate" onclick="validateMRZ()">Validate MRZ</button>
-
-<h3>Result:</h3>
-<pre id="output"></pre>
-<div id="validationResult"></div>
-</div>
 
 <script>
 
@@ -395,10 +633,10 @@ function validateMRZ(){
         valid=false;
     }
 
-    document.getElementById("validationResult").innerHTML=
-        valid?
-        "<div class='success'>✔ MRZ VALID (Enterprise Strict Mode)</div>":
-        "<div class='fail'>✘ MRZ INVALID</div>";
+   document.getElementById("validationResult").innerHTML = 
+    valid ? 
+    "<div style='color: #00ffcc; background: rgba(0, 255, 204, 0.1); border: 1.5px solid #00ffcc; padding: 15px; border-radius: 12px; text-align: center; margin-top: 20px; font-weight: bold; box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);'>✔ MRZ VALID (Enterprise Strict Mode) - <span style=' background:#6a11cb; padding: 2px 8px; border-radius: 5px; font-weight: bold; color: white;'>2nur.com</span></div>" :
+    "<div style='color: #ff4757; background: rgba(255, 71, 87, 0.1); border: 1.5px solid #ff4757; padding: 15px; border-radius: 12px; text-align: center; margin-top: 20px; font-weight: bold; box-shadow: 0 0 15px rgba(255, 71, 87, 0.2);'>✘ MRZ INVALID</div>";
 }
 document.addEventListener("DOMContentLoaded", function(){
 
@@ -437,33 +675,91 @@ document.addEventListener("DOMContentLoaded", function(){
 });
 
 function copyMRZ(){
-    const text=document.getElementById("output").textContent;
-    if(!text){ alert("Nothing to copy"); return; }
-
-    navigator.clipboard.writeText(text)
-        .then(()=>alert("Copied"))
-        .catch(()=>{
-            const t=document.createElement("textarea");
-            t.value=text;
-            document.body.appendChild(t);
-            t.select();
-            document.execCommand("copy");
-            document.body.removeChild(t);
-            alert("Copied");
+    const text = document.getElementById("output").textContent;
+    if(!text || text === "_Awaiting_Data_Injection_"){ 
+        Swal.fire({
+            icon: 'error',
+            title: 'Oops...',
+            text: 'Nothing to copy! Please generate MRZ first.',
+            background: '#0f172a',
+            color: '#fff'
         });
+        return; 
+    }
+
+    navigator.clipboard.writeText(text).then(() => {
+        // Success Popup
+        Swal.fire({
+            title: 'Congratulations!',
+            html: '<b>MRZ Data Copied Successfully!</b><br><p style="margin-top:10px; color:#00ffcc;">Stay with <span style="background: #6a11cb; padding: 2px 8px; border-radius: 5px; font-weight: bold; color: white;">2nur.com</span> for more secure tools.</p>',
+            icon: 'success',
+            background: '#0f172a',
+            color: '#fff',
+            confirmButtonColor: '#6a11cb',
+            timer: 4000
+        });
+    });
 }
 
 function downloadMRZ(){
-    const text=document.getElementById("output").textContent;
-    if(!text){ alert("Nothing to download"); return; }
+    const text = document.getElementById("output").textContent;
+    if(!text || text === "_Awaiting_Data_Injection_"){ 
+        Swal.fire({
+            icon: 'error',
+            title: 'Oops...',
+            text: 'Nothing to download!',
+            background: '#0f172a',
+            color: '#fff'
+        });
+        return; 
+    }
 
-    const blob=new Blob([text],{type:"text/plain"});
-    const link=document.createElement("a");
-    link.href=URL.createObjectURL(blob);
-    link.download="mrz.txt";
+    const blob = new Blob([text], {type: "text/plain"});
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "mrz.txt";
     link.click();
+
+    // Success Popup
+    setTimeout(() => {
+        Swal.fire({
+            title: 'Perfect!',
+            html: '<b>File Downloaded Successfully!</b><br><p style="margin-top:10px; color:#00d2ff;">Keep supporting <span style="background: #6a11cb; padding: 2px 8px; border-radius: 5px; font-weight: bold; color: white;">2nur.com</span></p>',
+            icon: 'success',
+            background: '#0f172a',
+            color: '#fff',
+            confirmButtonColor: '#00d2ff',
+            timer: 4000
+        });
+    }, 500);
 }
 
+
+
+const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+        const fontSize = 16;
+        const columns = canvas.width / fontSize;
+        const drops = Array(Math.floor(columns)).fill(1);
+
+        function draw() {
+            ctx.fillStyle = "rgba(10, 12, 20, 0.1)";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#00ffcc";
+            ctx.font = fontSize + "px monospace";
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = letters[Math.floor(Math.random() * letters.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) drops[i] = 0;
+                drops[i]++;
+            }
+        }
+        setInterval(draw, 33);
 </script>
 
 </body>
